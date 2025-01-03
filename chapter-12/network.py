@@ -177,6 +177,30 @@ class VersionMessage:
         else:
             result += b'\x00'
         return result
+    
+    @classmethod
+    def parse(cls,s):
+        version = little_endian_to_int(s.read(4))
+        services = little_endian_to_int(s.read(8))
+        timestamp = little_endian_to_int(s.read(8))
+        receiver_services = little_endian_to_int(s.read(8))
+        receiver_ip = s.read(16)[-4:]
+        receiver_port = int.from_bytes(s.read(2),'big')
+        sender_services = little_endian_to_int(s.read(8))
+        sender_ip = s.read(16)[-4:]
+        sender_port = int.from_bytes(s.read(2),'big')
+        nonce = s.read(8)
+        len = read_varint(s)
+        user_agent = s.read(len)
+        latest_block = little_endian_to_int(s.read(4))
+        last_byte = s.read(1)
+        if last_byte == b'\x00':
+            relay = False
+        elif last_byte == b'\x01':
+            relay = True
+        else:
+            raise RuntimeError("unknown relay value")
+        return cls(version,services,timestamp,receiver_services,receiver_ip,receiver_port,sender_services,sender_ip, sender_port, nonce, user_agent, latest_block, relay)
 
 
 class VersionMessageTest(TestCase):
@@ -184,6 +208,11 @@ class VersionMessageTest(TestCase):
     def test_serialize(self):
         v = VersionMessage(timestamp=0, nonce=b'\x00' * 8)
         self.assertEqual(v.serialize().hex(), '7f11010000000000000000000000000000000000000000000000000000000000000000000000ffff00000000208d000000000000000000000000000000000000ffff00000000208d0000000000000000182f70726f6772616d6d696e67626974636f696e3a302e312f0000000000')
+
+    def test_parse(self):
+        result = VersionMessage.parse(BytesIO(bytes.fromhex("7f11010000000000000000000000000000000000000000000000000000000000000000000000ffff00000000208d000000000000000000000000000000000000ffff00000000208d0000000000000000182f70726f6772616d6d696e67626974636f696e3a302e312f0000000000")))
+        expected = VersionMessage(timestamp=0, nonce=b'\x00' * 8)
+        self.assertEqual(expected.serialize().hex(), result.serialize().hex())
 
 
 class VerAckMessage:
@@ -312,11 +341,15 @@ class GetDataMessage:
     # end::source1[]
 
     def serialize(self):
+        msg = encode_varint(len(self.data))
+        for (data_type, identifier) in self.data:
+            msg += int_to_little_endian(data_type, 4)
+            msg += identifier[::-1]
         # start with the number of items as a varint
         # loop through each tuple (data_type, identifier) in self.data
             # data type is 4 bytes Little-Endian
             # identifier needs to be in Little-Endian
-        raise NotImplementedError
+        return msg
 
 
 class GetDataMessageTest(TestCase):
@@ -360,11 +393,38 @@ class SimpleNode:
         '''Do a handshake with the other node.
         Handshake is sending a version message and getting a verack back.'''
         # create a version message
-        version = VersionMessage()
+        version = VersionMessage(receiver_services=4,version=70015)
         # send the command
         self.send(version)
         # wait for a verack message
-        self.wait_for(VerAckMessage)
+        fnd_verack = False
+        fnd_version = False
+        while not fnd_verack or not fnd_version:
+            msg = self.wait_for(VersionMessage, VerAckMessage)
+            command = msg.command
+            if command == VerAckMessage.command:
+                fnd_verack = True
+            elif command == VersionMessage.command:
+                # byte representation of msg.services is reverse of of the actual services field
+                # as interpreted as little endian integer
+                # since we are interested in first byte of services hence last byte of msg.services
+                # the third bit of the last byte signals for node bloom hence the check
+                # services_bytes = int_to_little_endian(msg.services, 8)
+                # if msg.version < 70011 or ( (int.from_bytes(services_bytes, 'big') >> 2 & 1) == 1 ) :
+                #     fnd_version = True
+                #     verack = VerAckMessage()
+                #     self.send(verack)
+                # else:
+                #     print((int.from_bytes(services_bytes, 'big')))
+                #     print(msg.receiver_ip)
+                #     print(msg.version)
+                #     print(msg.user_agent)
+                #     raise RuntimeError("Bad IP")
+                fnd_version = True
+                verack = VerAckMessage()
+                self.send(verack)
+        print("Successful!")
+                
 
     def send(self, message):
         '''Send a message to the connected node'''
@@ -395,10 +455,7 @@ class SimpleNode:
             # set the command to be evaluated
             command = envelope.command
             # we know how to respond to version and ping, handle that here
-            if command == VersionMessage.command:
-                # send verack
-                self.send(VerAckMessage())
-            elif command == PingMessage.command:
+            if command == PingMessage.command:
                 # send pong
                 self.send(PongMessage(envelope.payload))
         # return the envelope parsed as a member of the right message class

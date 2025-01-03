@@ -2,6 +2,7 @@ from unittest import TestCase, TestSuite, TextTestRunner
 
 import hashlib
 
+from ripemd.ripemd160 import ripemd160
 
 SIGHASH_ALL = 1
 SIGHASH_NONE = 2
@@ -19,7 +20,7 @@ def run(test):
 
 def hash160(s):
     '''sha256 followed by ripemd160'''
-    return hashlib.new('ripemd160', hashlib.sha256(s).digest()).digest()
+    return ripemd160(hashlib.sha256(s).digest())
 
 
 def hash256(s):
