@@ -3,7 +3,7 @@ mkdir install
 cd install
 wget https://bitcoincore.org/bin/bitcoin-core-28.0/bitcoin-28.0-x86_64-linux-gnu.tar.gz > /dev/null 2>&1
 tar --extract -f bitcoin-28.0-x86_64-linux-gnu.tar.gz
-cp -r bitcoin-28.1/bin/* /usr/local/bin/
+cp -r bitcoin-28.0/bin/* /usr/local/bin/
 mkdir -p ~/.bitcoin
 echo "testnet4=1
 whitelist=bloomfilter@0.0.0.0/0
