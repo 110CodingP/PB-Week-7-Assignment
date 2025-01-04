@@ -357,6 +357,26 @@ class GetDataMessage:
             # identifier needs to be in Little-Endian
         return msg
 
+class INVMessage:
+    command = b'inv'
+
+    def __init__(self):
+        self.data = []  # <1>
+
+    def add_data(self, data_type, identifier):
+        self.data.append((data_type, identifier))  # <2>
+    # end::source1[]
+
+    def serialize(self):
+        msg = encode_varint(len(self.data))
+        for (data_type, identifier) in self.data:
+            msg += int_to_little_endian(data_type, 4)
+            msg += identifier[::-1]
+        # start with the number of items as a varint
+        # loop through each tuple (data_type, identifier) in self.data
+            # data type is 4 bytes Little-Endian
+            # identifier needs to be in Little-Endian
+        return msg
 
 class GetDataMessageTest(TestCase):
 
@@ -385,6 +405,8 @@ class SimpleNode:
         if port is None:
             if testnet:
                 port = 18333
+            elif testnet4:
+                port = 48334
             else:
                 port = 8333
         self.testnet = testnet
