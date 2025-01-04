@@ -21,17 +21,21 @@ COMPACT_BLOCK_DATA_TYPE = 4
 
 NETWORK_MAGIC = b'\xf9\xbe\xb4\xd9'
 TESTNET_NETWORK_MAGIC = b'\x0b\x11\x09\x07'
+TESTNET4_NETWORK_MAGIC = b'\x1c\x16?('
 
 
 class NetworkEnvelope:
 
-    def __init__(self, command, payload, testnet=False):
+    def __init__(self, command, payload, testnet=False, testnet4=False):
         self.command = command
         self.payload = payload
         if testnet:
             self.magic = TESTNET_NETWORK_MAGIC
+        elif testnet4:
+            self.magic = TESTNET4_NETWORK_MAGIC
         else:
             self.magic = NETWORK_MAGIC
+
 
     def __repr__(self):
         return '{}: {}'.format(
@@ -40,7 +44,7 @@ class NetworkEnvelope:
         )
 
     @classmethod
-    def parse(cls, s, testnet=False):
+    def parse(cls, s, testnet=False, testnet4=False):
         '''Takes a stream and creates a NetworkEnvelope'''
         # check the network magic
         magic = s.read(4)
@@ -48,6 +52,8 @@ class NetworkEnvelope:
             raise RuntimeError('Connection reset!')
         if testnet:
             expected_magic = TESTNET_NETWORK_MAGIC
+        elif testnet4:
+            expected_magic = TESTNET4_NETWORK_MAGIC
         else:
             expected_magic = NETWORK_MAGIC
         if magic != expected_magic:
@@ -67,7 +73,7 @@ class NetworkEnvelope:
         if calculated_checksum != checksum:
             raise RuntimeError('checksum does not match')
         # return an instance of the class
-        return cls(command, payload, testnet=testnet)
+        return cls(command, payload, testnet=testnet, testnet4=testnet4)
 
     def serialize(self):
         '''Returns the byte serialization of the entire network message'''
@@ -375,7 +381,7 @@ class GenericMessage:
 
 class SimpleNode:
 
-    def __init__(self, host, port=None, testnet=False, logging=False):
+    def __init__(self, host, port=None, testnet=False, logging=False, testnet4=False):
         if port is None:
             if testnet:
                 port = 18333
@@ -388,6 +394,7 @@ class SimpleNode:
         self.socket.connect((host, port))
         # create a stream that we can use with the rest of the library
         self.stream = self.socket.makefile('rb', None)
+        self.testnet4 = testnet4
 
     def handshake(self):
         '''Do a handshake with the other node.
@@ -430,7 +437,7 @@ class SimpleNode:
         '''Send a message to the connected node'''
         # create a network envelope
         envelope = NetworkEnvelope(
-            message.command, message.serialize(), testnet=self.testnet)
+            message.command, message.serialize(), testnet=self.testnet, testnet4=self.testnet4)
         if self.logging:
             print('sending: {}'.format(envelope))
         # send the serialized envelope over the socket using sendall
@@ -438,7 +445,7 @@ class SimpleNode:
 
     def read(self):
         '''Read a message from the socket'''
-        envelope = NetworkEnvelope.parse(self.stream, testnet=self.testnet)
+        envelope = NetworkEnvelope.parse(self.stream, testnet=self.testnet, testnet4=self.testnet4)
         if self.logging:
             print('receiving: {}'.format(envelope))
         return envelope
