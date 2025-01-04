@@ -14,4 +14,8 @@ cd ..
 bitcoind -daemon
 sleep 5
 echo "Doing IBD ...."
-while bitcoin-cli getblockchaininfo | grep '"initialblockdownload": true' ;
+bitcoin-cli getblockchaininfo | grep '"initialblockdownload": true'
+while [$? == 1] : 
+do
+   bitcoin-cli getblockchaininfo | grep '"initialblockdownload": true'
+done
