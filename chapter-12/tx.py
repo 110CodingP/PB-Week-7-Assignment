@@ -72,12 +72,13 @@ class TxFetcher:
 class Tx:
     command = b'tx'
 
-    def __init__(self, version, tx_ins, tx_outs, locktime, testnet=False):
+    def __init__(self, version, tx_ins, tx_outs, locktime, testnet=False, testnet4=True):
         self.version = version
         self.tx_ins = tx_ins
         self.tx_outs = tx_outs
         self.locktime = locktime
         self.testnet = testnet
+        self.testnet = testnet4
 
     def __repr__(self):
         tx_ins = ''

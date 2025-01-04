@@ -339,8 +339,11 @@ class HeadersMessageTest(TestCase):
 class GetDataMessage:
     command = b'getdata'
 
-    def __init__(self):
-        self.data = []  # <1>
+    def __init__(self, data=None):
+        if data == None:
+            self.data = []  # <1>
+        else:
+            self.data = data
 
     def add_data(self, data_type, identifier):
         self.data.append((data_type, identifier))  # <2>
@@ -356,6 +359,14 @@ class GetDataMessage:
             # data type is 4 bytes Little-Endian
             # identifier needs to be in Little-Endian
         return msg
+    
+    @classmethod
+    def parse(cls, s):
+        len = read_varint(s)
+        data = []
+        for i in range(len):
+            data.append((little_endian_to_int(s.read(4)),s.read(32)[::-1]))
+        return cls(data)
 
 class INVMessage:
     command = b'inv'
