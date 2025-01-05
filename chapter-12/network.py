@@ -428,6 +428,7 @@ class SimpleNode:
         # create a stream that we can use with the rest of the library
         self.stream = self.socket.makefile('rb', None)
         self.testnet4 = testnet4
+        print(self.socket.getsockname())
 
     def handshake(self):
         '''Do a handshake with the other node.
@@ -500,6 +501,10 @@ class SimpleNode:
                 self.send(PongMessage(envelope.payload))
         # return the envelope parsed as a member of the right message class
         return command_to_class[command].parse(envelope.stream())
+    
+    def close(self):
+        self.socket.shutdown(socket.SHUT_RDWR)
+        self.socket.close()
 
 
 class SimpleNodeTest(TestCase):
