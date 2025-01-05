@@ -28,6 +28,13 @@ def p2sh_script(h160):
     '''Takes a hash160 and returns the p2sh ScriptPubKey'''
     return Script([0xa9, h160, 0x87])
 
+def p2wpkh_script(h160):
+    '''Takes a hash160 and returns the p2wpkh ScriptPubKey'''
+    return Script([0x00, h160])
+
+def p2wsh_script(hash):
+    '''Takes a sha256 of the script and returns the p2wsh ScriptPubKey'''
+    return Script([0x00, hash])
 
 LOGGER = getLogger(__name__)
 
